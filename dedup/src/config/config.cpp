@@ -31,6 +31,10 @@ ChunkingTech Config::get_chunking_tech() const {
             return ChunkingTech::SEQ;
         } else if (value == "tttd"){
             return ChunkingTech::TTTD;
+        } else if (value == "maxcdc") {
+            return ChunkingTech::MAXCDC;
+        } else if (value == "repmaxcdc") {
+            return ChunkingTech::REPMAXCDC;
         }
     } catch (...) {
     }
@@ -554,4 +558,44 @@ uint64_t Config::get_maxp_max_block_size() const {
     throw ConfigError(
         "The configuration file does not specify a valid MAXP maximum chunk "
         "size");
+}
+
+uint64_t Config::get_maxcdc_min_block_size() const {
+    try {
+        std::string value = parser.get_property(MAXCDC_MIN_BLOCK_SIZE);
+        return std::stoull(value);
+    } catch (...) {
+    }
+    throw ConfigError(
+        "The configuration file does not specify a valid MaxCDC min block size");
+}
+
+uint64_t Config::get_maxcdc_max_block_size() const {
+    try {
+        std::string value = parser.get_property(MAXCDC_MAX_BLOCK_SIZE);
+        return std::stoull(value);
+    } catch (...) {
+    }
+    throw ConfigError(
+        "The configuration file does not specify a valid MaxCDC max block size");
+}
+
+uint64_t Config::get_repmaxcdc_min_block_size() const {
+    try {
+        std::string value = parser.get_property(REPMAXCDC_MIN_BLOCK_SIZE);
+        return std::stoull(value);
+    } catch (...) {
+    }
+    throw ConfigError(
+        "The configuration file does not specify a valid RepMaxCDC min block size");
+}
+
+uint64_t Config::get_repmaxcdc_horizon_size() const {
+    try {
+        std::string value = parser.get_property(REPMAXCDC_HORIZON_SIZE);
+        return std::stoull(value);
+    } catch (...) {
+    }
+    throw ConfigError(
+        "The configuration file does not specify a valid RepMaxCDC horizon size");
 }

@@ -29,6 +29,24 @@ The following chunking techniques and vector instruction sets are currently supp
 | RAM | [Paper](https://www.sciencedirect.com/science/article/abs/pii/S0167739X16305829) | ✔️ | ✔️ | ✔️ | ✔️ | ✔️ | ✔️ |
 | SeqCDC | [Paper](https://dl.acm.org/doi/10.1145/3652892.3700766) | ✔️ | - | - | - | - | - |
 | TTTD | [Paper](https://shiftleft.com/mirrors/www.hpl.hp.com/techreports/2005/HPL-2005-30R1.pdf) | ✔️ | - | - | - | - | - |
+| MaxCDC | [go-cdc](https://github.com/buildbarn/go-cdc) | ✔️ | - | - | - | - | - |
+| RepMaxCDC | [go-cdc](https://github.com/buildbarn/go-cdc) | ✔️ | - | - | - | - | - |
+
+# 🧪 MaxCDC and RepMaxCDC (this fork)
+
+This fork adds MaxCDC and RepMaxCDC from E. C. Schouten, *Content-Defined Chunking with tight chunk size bounds* (2026). Both are C++ ports of [go-cdc](https://github.com/buildbarn/go-cdc) and cut exactly the same chunks. RecMaxCDC is RepMaxCDC with `repmaxcdc_horizon_size = buffer_size - 2 * repmaxcdc_min_block_size`.
+
+To compare them with the other algorithms at 8KB average chunk sizes, build as in the [Basic Unaccelerated Build](#-basic-unaccelerated-build) and run:
+```
+ cd build/
+ ./dedup_script.sh -c compare_8kb <dataset_folder>
+ python3 plot_results.py results.txt
+```
+
+Parameters:
+- MaxCDC: `maxcdc_min_block_size`, `maxcdc_max_block_size`. All chunks are between the two (4670 and 11675 give about 8KB).
+- RepMaxCDC: `repmaxcdc_min_block_size`, `repmaxcdc_horizon_size`. All chunks are between min and 2 * min, and the average is about min / 0.74759 (6124 gives about 8KB). The paper uses horizon = 8 * min.
+- `buffer_size` must be at least `min + max` (MaxCDC) or `2 * min + horizon` (RepMaxCDC), otherwise `dedup.exe` stops with an error. The configs in `config_compare_8kb` therefore use 131072 for every algorithm except AE, whose maximum chunk size is the buffer size (32768, as in the upstream configs).
 
 # ⭐News
 - *Jan. 2026*: We have published a detailed VectorCDC evaluation on Intel, AMD, ARM and IBM CPUs in [ACM Transactions on Storage](https://dl.acm.org/doi/10.1145/3797270).
@@ -187,6 +205,8 @@ Note that the `chunking_algo` parameter in the configuration file needs to be ed
 | RAM                | ram           |
 | SeqCDC             | seq           |
 | TTTD               | tttd          |
+| MaxCDC             | maxcdc        |
+| RepMaxCDC          | repmaxcdc     |
 
 After choosing a `chunking_algo`, make sure to check and adjust its parameters (e.g. chunk sizes). _Note that each `chunking_algo` has a separate parameter section in the config file_. For example, SeqCDC's minimum and maximum chunk sizes are called `seq_min_block_size` and `seq_max_block_size` respectively.
 

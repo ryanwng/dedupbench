@@ -32,6 +32,8 @@
 #include "crc_chunking.hpp"
 #include "seq_chunking.hpp"
 #include "tttd_chunking.hpp"
+#include "maxcdc_chunking.hpp"
+#include "repmaxcdc_chunking.hpp"
 #include "maxp_chunking.hpp"
 
 #include "md5_hashing.hpp"
@@ -189,6 +191,12 @@ int main(int argc, char* argv[]) {
                 break;
             case ChunkingTech::TTTD:
                 chunk_method = std::make_unique<TTTD_Chunking>(config);
+                break;
+            case ChunkingTech::MAXCDC:
+                chunk_method = std::make_unique<MaxCDC_Chunking>(config);
+                break;
+            case ChunkingTech::REPMAXCDC:
+                chunk_method = std::make_unique<RepMaxCDC_Chunking>(config);
                 break;
             default:
                 std::cerr << "Unimplemented chunking technique" << std::endl;

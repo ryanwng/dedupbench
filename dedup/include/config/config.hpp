@@ -47,6 +47,10 @@
 #define TTTD_MIN_BLOCK_SIZE "tttd_min_block_size"
 #define TTTD_MAX_BLOCK_SIZE "tttd_max_block_size"
 #define TTTD_AVG_BLOCK_SIZE "tttd_avg_block_size"
+#define MAXCDC_MIN_BLOCK_SIZE "maxcdc_min_block_size"
+#define MAXCDC_MAX_BLOCK_SIZE "maxcdc_max_block_size"
+#define REPMAXCDC_MIN_BLOCK_SIZE "repmaxcdc_min_block_size"
+#define REPMAXCDC_HORIZON_SIZE "repmaxcdc_horizon_size"
 
 #define EXP_MIN_BLOCK_SIZE "exp_min_block_size"
 #define EXP_JUMP_THRESHOLD "exp_jump_threshold"
@@ -68,6 +72,8 @@ enum class ChunkingTech {
     CRC,
     SEQ,
     TTTD,
+    MAXCDC,
+    REPMAXCDC,
 };
 
 enum class SIMD_Mode{
@@ -414,6 +420,22 @@ class Config {
     uint64_t get_tttd_min_block_size() const;
     uint64_t get_tttd_avg_block_size() const;
     uint64_t get_tttd_max_block_size() const;
+
+    /**
+     * @brief Get the min and max block sizes for MaxCDC chunking
+     * throws ConfigError if the key does not exist or
+     * the value is invalid
+     */
+    uint64_t get_maxcdc_min_block_size() const;
+    uint64_t get_maxcdc_max_block_size() const;
+
+    /**
+     * @brief Get the min block size and horizon for RepMaxCDC chunking
+     * throws ConfigError if the key does not exist or
+     * the value is invalid
+     */
+    uint64_t get_repmaxcdc_min_block_size() const;
+    uint64_t get_repmaxcdc_horizon_size() const;
 
      /**
      * @brief Get the min, avg and max block sizes for TTTD chunking
