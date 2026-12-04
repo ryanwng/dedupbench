@@ -22,6 +22,10 @@ jobs:
       run: make all
       working-directory: build
 
+    - name: Check MaxCDC and RepMaxCDC boundaries and stream reuse
+      run: make test sanitize
+      working-directory: dedup/tests
+
     - name: Check SIMD build
       run: make simd_all
       working-directory: build

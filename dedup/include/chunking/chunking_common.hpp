@@ -32,6 +32,9 @@ class Chunking_Technique{
      */
 
     protected:
+        // Stateful chunkers must discard look-ahead from the previous stream.
+        virtual void reset_chunking_state() {}
+
         /**
          * @brief a helper function to create a chunk from a data buffer
          * @param file_chunks: chunks vector

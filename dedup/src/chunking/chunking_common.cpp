@@ -147,6 +147,7 @@ int64_t Chunking_Technique::create_chunk(std::vector<std::string>& hashes,
 
 void Chunking_Technique::chunk_stream(std::vector<std::string>& hashes,
                                       std::istream& stream) {
+    reset_chunking_state();
     std::vector<char> buffer;
     int64_t buffer_size;
     if(this->stream_buffer_size == 0){
@@ -155,7 +156,7 @@ void Chunking_Technique::chunk_stream(std::vector<std::string>& hashes,
         buffer_size = this->stream_buffer_size;
     }
     int64_t bytes_left = get_file_size(&stream);
-    buffer.reserve(buffer_size);
+    buffer.resize(buffer_size);
     // initial chunk_size to allow the read of full buffer size
     int64_t chunk_size = buffer_size;
     // logical buffer end
@@ -172,14 +173,14 @@ void Chunking_Technique::chunk_stream(std::vector<std::string>& hashes,
         buffer_end += bytes_to_read;
         chunk_size = create_chunk(hashes, buffer.data(), buffer_end);
         buffer_end -= chunk_size;
-        memmove(&buffer[0], &buffer[chunk_size], buffer_end);
+        memmove(buffer.data(), buffer.data() + chunk_size, buffer_end);
         bytes_left -= bytes_to_read;
     }
     // finalize
     while (buffer_end > 0) {
         chunk_size = create_chunk(hashes, buffer.data(), buffer_end);
         buffer_end -= chunk_size;
-        memmove(&buffer[0], &buffer[chunk_size], buffer_end);
+        memmove(buffer.data(), buffer.data() + chunk_size, buffer_end);
     }
     return;
 }

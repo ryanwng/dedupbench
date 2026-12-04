@@ -36,6 +36,23 @@ The following chunking techniques and vector instruction sets are currently supp
 
 This fork adds MaxCDC and RepMaxCDC from E. C. Schouten, *Content-Defined Chunking with tight chunk size bounds* (2026). Both are C++ ports of [go-cdc](https://github.com/buildbarn/go-cdc) and cut exactly the same chunks. RecMaxCDC is RepMaxCDC with `repmaxcdc_horizon_size = buffer_size - 2 * repmaxcdc_min_block_size`.
 
+The ports reuse the algorithm state from go-cdc's optimized implementations:
+[MaxCDC](https://github.com/buildbarn/go-cdc/blob/main/max_content_defined_chunker.go)
+retains candidate cuts and rolling hash state across calls;
+[RepMaxCDC](https://github.com/buildbarn/go-cdc/blob/main/rep_max_content_defined_chunker.go)
+also retains completed chunks and reuses candidates when backtracking. Both hash
+one byte per loop iteration, without go-cdc's manual eight-byte RepMaxCDC loop
+unrolling. RepMaxCDC can still recompute a prefix when a horizon-limited cut
+exposes previously hidden candidates, as in upstream. State resets at the start
+of each `chunk_stream`/`chunk_file` call. Direct `find_cutpoint` calls on the same
+object must consume the returned chunk and preserve the remaining input.
+
+Run the boundary equivalence and stream reuse tests with
+`make -C dedup/tests test`, or `make -C dedup/tests sanitize` to also check with
+AddressSanitizer and UndefinedBehaviorSanitizer. These compare against the
+original simple algorithms across random, constant and periodic inputs,
+different size bounds and horizons, buffer refills, and multiple streams.
+
 To compare them with the other algorithms at 8KB average chunk sizes, build as in the [Basic Unaccelerated Build](#-basic-unaccelerated-build) and run:
 ```
  cd build/

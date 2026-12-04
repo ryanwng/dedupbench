@@ -16,11 +16,22 @@ class MaxCDC_Chunking : public virtual Chunking_Technique {
     uint64_t min_block_size;
     uint64_t max_block_size;
 
+    struct Candidate {
+        uint64_t hash;
+        uint64_t end;
+    };
+    // Candidate cuts followed by the rolling hash and offset at the end of
+    // the scanned region. Offsets are relative to the current input buffer.
+    std::vector<Candidate> chunks;
+
+    void reset_chunking_state() override;
+
     /**
      * @brief finds the next cut point in an array of bytes
      * @param buff: the buff to find the cutpoint in.
      * @param size: the size of the buffer
      * @return: cutpoint position in the buffer
+     * Calls must consume the previous cut and preserve the remaining input.
      */
     uint64_t find_cutpoint(char* buff, uint64_t size) override;
 
