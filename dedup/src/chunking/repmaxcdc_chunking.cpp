@@ -54,17 +54,22 @@ uint64_t RepMaxCDC_Chunking::find_cutpoint(char* data, uint64_t size) {
     }
     const uint64_t end = len - min_block_size;
 
+    // Keep the rolling state local while scanning, then save it once for
+    // the next call. Updating members per byte can force memory traffic
+    // because the input byte pointer may alias the chunker object.
+    uint64_t scan_hash = current_hash;
+    uint64_t scan_best = best_hash;
     uint64_t current_chunk = 0;
     if (incomplete_chunks.size() >= 2) {
         current_chunk = incomplete_chunks.back();
         incomplete_chunks.pop_back();
     } else {
         incomplete_chunks.assign(1, 0);
-        current_hash = 0;
+        scan_hash = 0;
         for (uint64_t i = min_block_size - 64; i < min_block_size; i++) {
-            current_hash = (current_hash << 1) + table[buff[i]];
+            scan_hash = (scan_hash << 1) + table[buff[i]];
         }
-        best_hash = current_hash;
+        scan_best = scan_hash;
     }
 
     uint64_t scan = min_block_size + current_chunk;
@@ -84,9 +89,9 @@ uint64_t RepMaxCDC_Chunking::find_cutpoint(char* data, uint64_t size) {
 
         // Preserve record maxima, hashing one byte per iteration.
         for (uint64_t i = 0; i < count; i++) {
-            current_hash = (current_hash << 1) + table[buff[scan + i]];
-            if (best_hash < current_hash) {
-                best_hash = current_hash;
+            scan_hash = (scan_hash << 1) + table[buff[scan + i]];
+            if (scan_best < scan_hash) {
+                scan_best = scan_hash;
                 incomplete_chunks.push_back(current_chunk + i + 1);
             }
         }
@@ -110,8 +115,8 @@ uint64_t RepMaxCDC_Chunking::find_cutpoint(char* data, uint64_t size) {
 
             incomplete_chunks.resize(1);
             current_chunk = 0;
-            current_hash = (current_hash << 1) + table[buff[scan + count]];
-            best_hash = current_hash;
+            scan_hash = (scan_hash << 1) + table[buff[scan + count]];
+            scan_best = scan_hash;
             scan += count + 1;
         } else {
             current_chunk += count;
@@ -119,6 +124,8 @@ uint64_t RepMaxCDC_Chunking::find_cutpoint(char* data, uint64_t size) {
         }
     }
 
+    current_hash = scan_hash;
+    best_hash = scan_best;
     incomplete_chunks.push_back(current_chunk);
     if (!complete_chunks.empty()) {
         std::reverse(complete_chunks.begin(), complete_chunks.end());
