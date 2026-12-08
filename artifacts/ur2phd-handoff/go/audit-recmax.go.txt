@@ -1,0 +1,96 @@
+package main
+
+import (
+	"fmt"
+	"io"
+	"log"
+	"os"
+
+	"github.com/buildbarn/go-cdc"
+)
+
+const (
+	normal     = 8192
+	recMin     = 6124
+	hashWindow = 32
+)
+
+// gearTable is generated from the pinned cdchunking Rust dependency.
+func gearHash(data []byte) uint32 {
+	var hash uint32
+	for _, b := range data {
+		hash = (hash << 1) + gearTable[b]
+	}
+	return hash
+}
+
+// recMax visits chunks in byte order using the paper's Algorithm 7.
+func recMax(data []byte, minimum int, emit func([]byte)) {
+	if len(data) == 0 {
+		return
+	}
+	if len(data) < 2*minimum {
+		emit(data)
+		return
+	}
+	start := 0
+	candidates := []int{minimum}
+	selected := make([]int, 0, 16)
+	flush := func() {
+		selected = selected[:0]
+		next := len(data)
+		for i := len(candidates) - 1; i >= 0; i-- {
+			candidate := candidates[i]
+			if next-candidate >= minimum {
+				selected = append(selected, candidate)
+				next = candidate
+			}
+		}
+		for i := len(selected) - 1; i >= 0; i-- {
+			cut := selected[i]
+			emit(data[start:cut])
+			start = cut
+		}
+	}
+	hash := gearHash(data[minimum-hashWindow : minimum])
+	best := hash
+	for cut := minimum + 1; cut <= len(data)-minimum; cut++ {
+		hash = (hash << 1) + gearTable[data[cut-1]]
+		switch {
+		case cut-candidates[len(candidates)-1] == minimum:
+			flush()
+			candidates = append(candidates[:0], cut)
+			best = hash
+		case hash > best:
+			candidates = append(candidates, cut)
+			best = hash
+		}
+	}
+	flush()
+	emit(data[start:])
+}
+
+func main() {
+	gear := cdc.ExperimentGearTable32(gearTable)
+	for _, path := range os.Args[1:] {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			log.Fatal(err)
+		}
+		reader := cdc.NewRepMaxContentDefinedChunker(gear, recMin, max(0, len(data)-2*recMin)).
+			NewChunkReader(cdc.NewBytesPeeker(data))
+		offset, chunks := 0, 0
+		recMax(data, recMin, func(chunk []byte) {
+			upstream, err := reader.ReadNextChunk()
+			if err != nil || len(upstream) != len(chunk) {
+				log.Fatalf("%s: offset %d: RecMax=%d upstream=%d err=%v", path, offset, len(chunk), len(upstream), err)
+			}
+			chunks++
+			offset += len(chunk)
+		})
+		if _, err := reader.ReadNextChunk(); err != io.EOF || offset != len(data) {
+			log.Fatalf("%s: bytes=%d input=%d err=%v", path, offset, len(data), err)
+		}
+		fmt.Printf("%s: %d bytes, %d identical chunks\n", path, offset, chunks)
+	}
+}

@@ -1,0 +1,11 @@
+package cdc
+
+// ExperimentGearTable32 embeds the 32-bit rolling hash in the upper half
+// of the upstream 64-bit hash, preserving order and ties exactly.
+func ExperimentGearTable32(table [256]uint32) *GearTable {
+	result := &GearTable{}
+	for index, value := range table {
+		result.values[index] = uint64(value) << 32
+	}
+	return result
+}

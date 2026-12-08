@@ -1,0 +1,211 @@
+package main
+
+import (
+	"crypto/sha1"
+	"fmt"
+	"log"
+	"math/rand/v2"
+	"os"
+	"slices"
+)
+
+const (
+	normal     = 8192
+	recMin     = 6124
+	hashWindow = 32
+)
+
+// gearTable is generated from the pinned cdchunking Rust dependency.
+func gearHash(data []byte) uint32 {
+	var hash uint32
+	for _, b := range data {
+		hash = (hash << 1) + gearTable[b]
+	}
+	return hash
+}
+
+// recMax visits chunks in byte order using the paper's Algorithm 7.
+func recMax(data []byte, minimum int, emit func([]byte)) {
+	if len(data) == 0 {
+		return
+	}
+	if len(data) < 2*minimum {
+		emit(data)
+		return
+	}
+	start := 0
+	candidates := []int{minimum}
+	selected := make([]int, 0, 16)
+	flush := func() {
+		selected = selected[:0]
+		next := len(data)
+		for i := len(candidates) - 1; i >= 0; i-- {
+			candidate := candidates[i]
+			if next-candidate >= minimum {
+				selected = append(selected, candidate)
+				next = candidate
+			}
+		}
+		for i := len(selected) - 1; i >= 0; i-- {
+			cut := selected[i]
+			emit(data[start:cut])
+			start = cut
+		}
+	}
+	hash := gearHash(data[minimum-hashWindow : minimum])
+	best := hash
+	for cut := minimum + 1; cut <= len(data)-minimum; cut++ {
+		hash = (hash << 1) + gearTable[data[cut-1]]
+		switch {
+		case cut-candidates[len(candidates)-1] == minimum:
+			flush()
+			candidates = append(candidates[:0], cut)
+			best = hash
+		case hash > best:
+			candidates = append(candidates, cut)
+			best = hash
+		}
+	}
+	flush()
+	emit(data[start:])
+}
+
+// recMaxOracle scans all eligible cuts independently, as in Algorithm 4.
+func recMaxOracle(data []byte, minimum int, emit func([]byte)) {
+	if len(data) == 0 {
+		return
+	}
+	if len(data) < 2*minimum {
+		emit(data)
+		return
+	}
+	cut := minimum
+	best := gearHash(data[cut-hashWindow : cut])
+	for candidate := minimum + 1; candidate <= len(data)-minimum; candidate++ {
+		hash := gearHash(data[candidate-hashWindow : candidate])
+		if hash > best {
+			cut, best = candidate, hash
+		}
+	}
+	recMaxOracle(data[:cut], minimum, emit)
+	recMaxOracle(data[cut:], minimum, emit)
+}
+
+func checkRecMax(data []byte, minimum int) {
+	var actual, expected []int
+	recMax(data, minimum, func(chunk []byte) { actual = append(actual, len(chunk)) })
+	recMaxOracle(data, minimum, func(chunk []byte) { expected = append(expected, len(chunk)) })
+	if !slices.Equal(actual, expected) {
+		log.Fatalf("RecMax algorithm disagreement: size=%d minimum=%d", len(data), minimum)
+	}
+}
+
+// gear cuts with the cdc-bench 32-bit Gear table and its upper-bit masks.
+// The bounded variant uses the minimum and maximum in section 6.1.
+func gear(data []byte, level, minimum, maximum int, emit func([]byte)) {
+	mask := ^uint32(0)
+	mask <<= 32 - 13
+	early := mask | mask>>level
+	late := mask << level
+	for len(data) > 0 {
+		end := len(data)
+		if maximum > 0 {
+			end = min(end, maximum)
+		}
+		cut := end
+		var hash uint32
+		// The first eligible byte ends a chunk of at least the configured minimum.
+		for i := max(0, minimum-1); i < end; i++ {
+			hash = (hash << 1) + gearTable[data[i]]
+			active := early
+			if i+1 > normal {
+				active = late
+			}
+			if hash&active == 0 {
+				cut = i + 1
+				break
+			}
+		}
+		emit(data[:cut])
+		data = data[cut:]
+	}
+}
+
+type measurement struct {
+	name                       string
+	chunk                      func([]byte, func([]byte))
+	seen                       map[[sha1.Size]byte]int
+	bytes, chunks, uniqueBytes int
+}
+
+func (m *measurement) record(chunk []byte) {
+	m.bytes += len(chunk)
+	m.chunks++
+	digest := sha1.Sum(chunk)
+	if length, exists := m.seen[digest]; exists {
+		if length != len(chunk) {
+			log.Fatal("SHA-1 digest matched chunks of different lengths")
+		}
+		return
+	}
+	m.seen[digest] = len(chunk)
+	m.uniqueBytes += len(chunk)
+}
+
+func main() {
+	if len(os.Args) < 2 {
+		log.Fatal("provide input archive paths")
+	}
+	rng := rand.New(rand.NewPCG(42, 101))
+	for _, minimum := range []int{32, 64, recMin} {
+		for _, size := range []int{0, minimum - 1, minimum, 2*minimum - 1, 2 * minimum, 8*minimum + 1, 65536} {
+			data := make([]byte, size)
+			checkRecMax(data, minimum)
+			for i := range data {
+				data[i] = byte(i % 5)
+			}
+			checkRecMax(data, minimum)
+			for i := range data {
+				data[i] = byte(rng.Uint32())
+			}
+			checkRecMax(data, minimum)
+		}
+	}
+	rows := []measurement{{name: "recmax", chunk: func(data []byte, emit func([]byte)) {
+		recMax(data, recMin, emit)
+	}}}
+	for level, name := range []string{"gear", "nc-gear-1", "nc-gear-2", "nc-gear-3"} {
+		rows = append(rows, measurement{name: name, chunk: func(data []byte, emit func([]byte)) {
+			gear(data, level, 0, 0, emit)
+		}})
+	}
+	rows = append(rows, measurement{name: "nc-gear-2-bounded", chunk: func(data []byte, emit func([]byte)) {
+		gear(data, 2, normal/4, 8*normal, emit)
+	}})
+	for i := range rows {
+		rows[i].seen = make(map[[sha1.Size]byte]int)
+	}
+	for _, path := range os.Args[1:] {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			log.Fatal(err)
+		}
+		checkRecMax(data[:min(len(data), 1<<20)], recMin)
+		for i := range rows {
+			row := &rows[i]
+			previous := row.bytes
+			row.chunk(data, row.record)
+			if row.bytes-previous != len(data) {
+				log.Fatalf("%s did not cover %s", row.name, path)
+			}
+		}
+		fmt.Fprintln(os.Stderr, "finished", path)
+	}
+	fmt.Println("algorithm,input_bytes,chunks,unique_bytes,mean_chunk_bytes,savings_fraction,der")
+	for _, row := range rows {
+		fmt.Printf("%s,%d,%d,%d,%.6f,%.9f,%.9f\n", row.name, row.bytes, row.chunks, row.uniqueBytes,
+			float64(row.bytes)/float64(row.chunks), 1-float64(row.uniqueBytes)/float64(row.bytes),
+			float64(row.bytes)/float64(row.uniqueBytes))
+	}
+	fmt.Fprintln(os.Stderr, "RecMax Algorithm 7 matched Algorithm 4 on random, constant, periodic, and archive prefix inputs")
+}

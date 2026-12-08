@@ -1,0 +1,81 @@
+Dataset path: /mydata/datasets/linux-tarred
+==================
+aemax_8kb.conf
+Avg Chunk size: 9851
+Chunking Throughput (MB/sec): 1449.16
+Hashing Throughput (MB/sec): 9385.27
+Read 7081411 records in total
+Total bytes without dedup: 69760051200
+Total bytes with dedup: 38572980768
+Dedup ratio (DER): 1.809
+Space savings: 44.71%
+==================
+aemin_8kb.conf
+Avg Chunk size: 9376
+Chunking Throughput (MB/sec): 1196.55
+Hashing Throughput (MB/sec): 9485.49
+Read 7439812 records in total
+Total bytes without dedup: 69760051200
+Total bytes with dedup: 40688696356
+Dedup ratio (DER): 1.714
+Space savings: 41.67%
+==================
+fastcdc_8kb.conf
+Avg Chunk size: 10494
+Chunking Throughput (MB/sec): 1910.04
+Hashing Throughput (MB/sec): 9675.12
+Read 6647259 records in total
+Total bytes without dedup: 69760051200
+Total bytes with dedup: 39829712848
+Dedup ratio (DER): 1.751
+Space savings: 42.9%
+==================
+gear_8kb.conf
+Avg Chunk size: 10626
+Chunking Throughput (MB/sec): 1284.73
+Hashing Throughput (MB/sec): 9700.77
+Read 6564947 records in total
+Total bytes without dedup: 69760051200
+Total bytes with dedup: 39167965829
+Dedup ratio (DER): 1.781
+Space savings: 43.85%
+==================
+maxcdc_8kb.conf
+Avg Chunk size: 8212
+Chunking Throughput (MB/sec): 1807.02
+Hashing Throughput (MB/sec): 9230.79
+Read 8494731 records in total
+Total bytes without dedup: 69760051200
+Total bytes with dedup: 32821487108
+Dedup ratio (DER): 2.125
+Space savings: 52.95%
+==================
+rabins_8kb.conf
+Avg Chunk size: 7079
+Chunking Throughput (MB/sec): 144.888
+Hashing Throughput (MB/sec): 9212.71
+Read 9853568 records in total
+Total bytes without dedup: 69760051200
+Total bytes with dedup: 32836101822
+Dedup ratio (DER): 2.124
+Space savings: 52.93%
+==================
+ram_8kb.conf
+Avg Chunk size: 13498
+Chunking Throughput (MB/sec): 1872.05
+Hashing Throughput (MB/sec): 9973.08
+Read 5168174 records in total
+Total bytes without dedup: 69760051200
+Total bytes with dedup: 44566604845
+Dedup ratio (DER): 1.565
+Space savings: 36.11%
+==================
+repmaxcdc_8kb.conf
+Avg Chunk size: 8183
+Chunking Throughput (MB/sec): 1485.88
+Hashing Throughput (MB/sec): 9293.22
+Read 8524138 records in total
+Total bytes without dedup: 69760051200
+Total bytes with dedup: 32602423927
+Dedup ratio (DER): 2.14
+Space savings: 53.26%

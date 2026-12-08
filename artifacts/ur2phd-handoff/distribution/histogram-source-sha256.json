@@ -1,0 +1,10 @@
+{
+  "gcc-compare-linux-tar.jsonl.local.repmaxcdc.stream.sizes": "0e06094b22667cd11e11d3d3a3cc96d8f264b3f93e23db960aa499b4b436b6ae",
+  "gcc-compare-linux-tar.jsonl.baseline.maxcdc.stream.sizes": "532f0e242d909cc0be99e33e3ce4566ba42cb5a30b48f9882f66e3f9a156b1c9",
+  "gcc-compare-linux-tar.jsonl.baseline.fastcdc.stream.sizes": "346e32373d57b582d1fb59aacd74d46248f62d299494fc245ac83bab894450cc",
+  "gcc-compare-vmdk.jsonl.local.repmaxcdc.stream.sizes": "57c5c80e43570ccda2f1195f7d10cc3da46bc279a5a2c461faf79835daf92bdd",
+  "gcc-compare-vmdk.jsonl.baseline.maxcdc.stream.sizes": "c148c4cce001e98eede062528bef22a309023039921cd55872a8fa33f58a88ce",
+  "gcc-compare-vmdk.jsonl.baseline.fastcdc.stream.sizes": "64526f2c63b26c1bdc114a099766a152ee4804bfac38ead2b8d056f776b34c8e",
+  "repmax-iid-6124-7.csv": "2716cb9762ccefc6e2b95efef0ac25984000cb5241ab0f5d28fd5aab251899e2",
+  "repmax-iid-6124-11.csv": "498d91bdfca6edbeeefa8dddf5abc88b67fd5b76eefabb510303ac1392638203"
+}

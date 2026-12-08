@@ -1,0 +1,64 @@
+{
+  "input_checksums_match_existing_manifests": true,
+  "boundary_and_stream_tests": {
+    "clang_O2": 7280,
+    "clang_ASan_UBSan": 7280,
+    "gcc15_O3": 7280
+  },
+  "instrumented_boundaries_match_timed_build": true,
+  "portability_probe": [
+    {
+      "char_mode": "signed",
+      "command": [
+        "clang++",
+        "-std=c++17",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-omit-frame-pointer",
+        "dedup/include/chunking",
+        "dedup/include/hashing",
+        "dedup/include/config",
+        "-fsigned-char",
+        "bench-artifacts/local-2026-12-05/fastcdc_char_probe.cpp",
+        "dedup/src/chunking/fastcdc.cpp",
+        "dedup/src/chunking/chunking_common.cpp",
+        "dedup/src/hashing/hash.cpp",
+        "dedup/src/config/config.cpp",
+        "dedup/src/config/config_error.cpp",
+        "dedup/src/config/parser.cpp",
+        "-o",
+        "bench-artifacts/local-2026-12-05/fastcdc-signed-probe"
+      ],
+      "exit_code": -6,
+      "diagnostic": "dedup/src/chunking/fastcdc.cpp:47:26: runtime error: index -128 out of bounds for type 'const uint64_t[256]' (aka 'const unsigned long long[256]')\nSUMMARY: UndefinedBehaviorSanitizer: undefined-behavior dedup/src/chunking/fastcdc.cpp:47:26 \n"
+    },
+    {
+      "char_mode": "unsigned",
+      "command": [
+        "clang++",
+        "-std=c++17",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-omit-frame-pointer",
+        "dedup/include/chunking",
+        "dedup/include/hashing",
+        "dedup/include/config",
+        "-funsigned-char",
+        "bench-artifacts/local-2026-12-05/fastcdc_char_probe.cpp",
+        "dedup/src/chunking/fastcdc.cpp",
+        "dedup/src/chunking/chunking_common.cpp",
+        "dedup/src/hashing/hash.cpp",
+        "dedup/src/config/config.cpp",
+        "dedup/src/config/config_error.cpp",
+        "dedup/src/config/parser.cpp",
+        "-o",
+        "bench-artifacts/local-2026-12-05/fastcdc-unsigned-probe"
+      ],
+      "exit_code": 0,
+      "diagnostic": ""
+    }
+  ],
+  "notes": "The FastCDC probe fails with signed char and passes with unsigned char. These local records use the paths relative to the checkout."
+}

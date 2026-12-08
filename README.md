@@ -6,13 +6,13 @@
   <a href="#-quick-start-guide"> 🚀 Quick Start</a> | <a href="#news">⭐News</a> | <a href="#-research-papers"> 🔖 Cite us </a> | <a href="https://www.kaggle.com/datasets/sreeharshau/vm-deb-fast25"> 💾 VM Images Dataset </a> | <a href="#faq">❓FAQ </a> | <a href="#️-people"> 💂‍♂️ People </a>
 </p></h3>
 
-[![Build](https://github.com/UWASL/dedup-bench/actions/workflows/makefile.yml/badge.svg?branch=main)](https://github.com/UWASL/dedup-bench/actions/workflows/makefile.yml)
+[![Build](https://github.com/ryanwng/dedupbench/actions/workflows/makefile.yml/badge.svg?branch=main)](https://github.com/ryanwng/dedupbench/actions/workflows/makefile.yml)
 
 # 🎉 Introduction
 
 DedupBench is a benchmarking tool for data chunking techniques used in data deduplication. It is designed for extensibility, allowing new chunking and fingerprinting techniques to be implemented with minimal additional code. DedupBench is designed to be used with any dataset, allowing for the quick comparison of a large number of chunking techniques on user-specified data. 
 
-It currently supports eleven different chunking algorithms and six different fingerprinting algorithms. It supports SIMD acceleration with [VectorCDC](https://www.usenix.org/conference/fast25/presentation/udayashankar) for these algorithms using five different vector instruction sets on Intel, AMD, ARM, and IBM CPUs. 
+This project builds on [UWASL’s DedupBench](https://github.com/UWASL/dedup-bench). It supports thirteen chunking algorithms and six fingerprinting algorithms. Selected chunkers support SIMD acceleration with [VectorCDC](https://www.usenix.org/conference/fast25/presentation/udayashankar) using five vector instruction sets on Intel, AMD, ARM, and IBM CPUs.
 
 The following chunking techniques and vector instruction sets are currently supported by DedupBench.
 
@@ -32,9 +32,17 @@ The following chunking techniques and vector instruction sets are currently supp
 | MaxCDC | [go-cdc](https://github.com/buildbarn/go-cdc) | ✔️ | - | - | - | - | - |
 | RepMaxCDC | [go-cdc](https://github.com/buildbarn/go-cdc) | ✔️ | - | - | - | - | - |
 
-# 🧪 MaxCDC and RepMaxCDC (this fork)
+# 🧪 MaxCDC and RepMaxCDC
 
-This fork adds MaxCDC and RepMaxCDC from E. C. Schouten, *Content-Defined Chunking with tight chunk size bounds* (2026). Both are C++ ports of [go-cdc](https://github.com/buildbarn/go-cdc) and cut exactly the same chunks. RecMaxCDC is RepMaxCDC with `repmaxcdc_horizon_size = buffer_size - 2 * repmaxcdc_min_block_size`.
+This project adds MaxCDC and RepMaxCDC from Ed Schouten’s paper
+[*Content-Defined Chunking with tight chunk size bounds*](https://github.com/buildbarn/go-cdc/blob/main/papers/cdc.pdf) (2026).
+The C++ ports match the chunk boundaries of the [Go implementations in buildbarn/go-cdc](https://github.com/buildbarn/go-cdc)
+with the same input and parameters.
+
+To reproduce RecMaxCDC boundaries, RepMaxCDC needs whole-file lookahead.
+Set the horizon so `2 * repmaxcdc_min_block_size + repmaxcdc_horizon_size`
+covers the largest input file, and size `buffer_size` to hold that window.
+The comparison preset uses a fixed horizon of 48,992 bytes.
 
 The ports reuse the algorithm state from go-cdc's optimized implementations:
 [MaxCDC](https://github.com/buildbarn/go-cdc/blob/main/max_content_defined_chunker.go)
@@ -53,17 +61,20 @@ AddressSanitizer and UndefinedBehaviorSanitizer. These compare against the
 original simple algorithms across random, constant and periodic inputs,
 different size bounds and horizons, buffer refills, and multiple streams.
 
-To compare them with the other algorithms at 8KB average chunk sizes, build as in the [Basic Unaccelerated Build](#-basic-unaccelerated-build) and run:
-```
- cd build/
- ./dedup_script.sh -c compare_8kb <dataset_folder>
- python3 plot_results.py results.txt
-```
+Use the nominal 8 KiB comparison preset in the [Quick Start](#-quick-start-guide).
+Observed mean chunk sizes vary by algorithm and dataset.
 
-Parameters:
-- MaxCDC: `maxcdc_min_block_size`, `maxcdc_max_block_size`. All chunks are between the two (4670 and 11675 give about 8KB).
-- RepMaxCDC: `repmaxcdc_min_block_size`, `repmaxcdc_horizon_size`. All chunks are between min and 2 * min, and the average is about min / 0.74759 (6124 gives about 8KB). The paper uses horizon = 8 * min.
-- `buffer_size` must be at least `min + max` (MaxCDC) or `2 * min + horizon` (RepMaxCDC), otherwise `dedup.exe` stops with an error. The configs in `config_compare_8kb` therefore use 131072 for every algorithm except AE, whose maximum chunk size is the buffer size (32768, as in the upstream configs).
+- MaxCDC uses `maxcdc_min_block_size` and `maxcdc_max_block_size`. The preset uses 4,670 and 11,675 bytes.
+- RepMaxCDC uses `repmaxcdc_min_block_size` and `repmaxcdc_horizon_size`. The preset uses a minimum of 6,124 bytes and a horizon eight times that minimum. RepMaxCDC bounds ordinary chunks to `[min, 2 * min)`. The final chunk can be shorter than `min`.
+- `buffer_size` must be at least `min + max` for MaxCDC and `2 * min + horizon` for RepMaxCDC. The [comparison configs](build/config_compare_8kb/) use 131,072 bytes except for AE, which uses 32,768 bytes as both buffer and maximum chunk size.
+
+## Benchmark handoff
+
+The [benchmark handoff](artifacts/ur2phd-handoff/) contains the raw CloudLab logs,
+exact chunk-length histograms, plotting scripts, and Go follow-up inputs and results.
+The retained data can regenerate the benchmark figures. An exact CloudLab rerun
+requires the original large-scale input manifests and compiler flags, which are missing.
+Download the [report PDF](https://github.com/ryanwng/dedupbench/releases/download/ur2phd-repmaxcdc/evaluating-repmaxcdc-for-data-deduplication.pdf).
 
 # ⭐News
 - *Jan. 2026*: We have published a detailed VectorCDC evaluation on Intel, AMD, ARM and IBM CPUs in [ACM Transactions on Storage](https://dl.acm.org/doi/10.1145/3797270).
@@ -73,33 +84,34 @@ Parameters:
 
 
 # 🚀 Quick start guide
-To quickly get started, run the following commands on Ubuntu:
 
-1. Clone repository and choose a basic build without SIMD acceleration.
-```
-  git clone git@github.com:UWASL/dedup-bench.git
-  cd dedup-bench/
-  sh ./install.sh
-```
-  
+On Ubuntu, build the unaccelerated tools and run the nominal 8 KiB comparison.
+Replace `/path/to/your/dataset` with the absolute path to a directory containing
+your files.
 
-3. Run a preconfigured run with 8KB average chunk sizes and unaccelerated algorithms.
-```
-    cd build/
-    ./dedup_script.sh -c unaccelerated_8kb random_dataset
-    python3 plot_results.py results.txt
+```sh
+sudo apt-get update
+sudo apt-get install -y git build-essential libssl-dev libxxhash-dev
+git clone https://github.com/ryanwng/dedupbench.git
+cd dedupbench/build
+make EXTRA_COMPILER_FLAGS=-funsigned-char
+./dedup_script.sh -c compare_8kb /path/to/your/dataset
+cat results.txt
 ```
 
-This should generate graphs titled _results_graph.png_ similar to the one below. Note that the space savings will be zero for all algorithms, as the default run uses the random dataset. 
+The report includes throughput, observed mean chunk size, and space savings for
+eight algorithms. The build flag keeps FastCDC’s lookup-table indices unsigned.
+To plot throughput and space savings, run `python3 plot_results.py results.txt`
+from `build/` with Matplotlib and Seaborn 0.13 or later installed.
 
-To see a real dataset in action and generate the graph below, download and use the _DEB_ dataset used in our Middleware 2024 / FAST 2025 papers from [💾 VM Images Dataset](https://www.kaggle.com/datasets/sreeharshau/vm-deb-fast25). This graph is from an AMD EPYC Rome machine.
+The example below uses the [DEB VM image dataset](https://www.kaggle.com/datasets/sreeharshau/vm-deb-fast25) from UWASL’s Middleware 2024 and FAST 2025 papers. It was measured on AMD EPYC Rome.
 
 ![DEB-dataset results](images/sample_results_graph.png)
 
 
 # ⚡ DedupBench SIMD Builds
 
-To use any of the vector-accelerated CDC algorithms, an alternative Dedupbench build is required. Choose the right SIMD build when running `install.sh` or use the manual commands below. We have provided preconfigured files for all algorithms with 8KB chunk sizes for convenience.
+Use the build target for your CPU to run the vector-accelerated CDC algorithms. The examples use nominal 8 KiB presets.
 
 **_Note that building with the wrong options (such as AVX-256 on a machine without AVX-256 support) may result in compile / runtime errors._**
 
@@ -110,8 +122,7 @@ This build needs an AVX-256 compatible CPU to work correctly.
      make clean
      make simd_all
 
-     ./dedup_script.sh -c simd_8kb random_dataset
-     python3 plot_results.py results.txt
+     ./dedup_script.sh -c simd_8kb /path/to/your/dataset
    ```
 ### 🌀 AVX-512 Acceleration
 This build needs an AVX-512 compatible CPU to work correctly.
@@ -120,20 +131,12 @@ This build needs an AVX-512 compatible CPU to work correctly.
      make clean
      make simd512_all
 
-     ./dedup_script.sh -c simd512_8kb random_dataset
-     python3 plot_results.py results.txt
+     ./dedup_script.sh -c simd512_8kb /path/to/your/dataset
    ```
 
 ## 🚴 Basic Unaccelerated Build
-This unaccelerated build should work on all machines regardless of CPU capabilities.
-```
- cd build/
- make clean
- make
-
- ./dedup_script.sh -c unaccelerated_8kb random_dataset
- python3 plot_results.py results.txt
- ```
+Follow the [Ubuntu quick start](#-quick-start-guide). If you already built with
+SIMD acceleration, run `make clean` from `build/` before rebuilding.
 
  ## 🔨 Alternate builds for ARM / IBM
  Note that we have not provided configuration file examples for these. Please refer to the custom runs section in the [❓FAQ](#faq).
@@ -199,9 +202,9 @@ We provide configuration files in `build/` for the experiments from our papers. 
    ```
 2. Run the dedup-bench binary directly. Note that the path to be passed is a **directory containing all the dataset files** and that the output is generated in a file `hash.out`. Throughput and avg chunk size are printed to stdout.
    ```
-     ./dedup.exe <path_to_random_dataset_dir> config.txt
+     ./dedup.exe /path/to/your/dataset config.txt
    ```
-3. Measure space savings. Note that space savings will be zero if the random dataset is used.
+3. Measure space savings.
    ```
      ./measure-dedup.exe hash.out
    ```

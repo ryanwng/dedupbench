@@ -1,0 +1,7 @@
+      Model Identifier: Mac15,6
+      Chip: Apple M3 Pro
+      Total Number of Cores: 11 (5 Performance and 6 Efficiency)
+      Memory: 18 GB
+ProductName:		macOS
+ProductVersion:		26.5.2
+BuildVersion:		25F84
